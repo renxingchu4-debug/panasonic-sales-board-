@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>哥伦比亚松下销售零售数据看板</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#f4f4fb; --card:#ffffff; --ink:#1d1f3a; --muted:#8b8dab; --line:#e8e8f3;
+  --primary:#3a3ec8; --primary2:#6a6ee2; --primary3:#a6a9f0; --primary4:#d6d8fb; --primary5:#edeeff;
+  --gold:#d99b52; --coral:#d9636b; --violet:#8b5cf0;
+  --radius:12px; --shadow:0 1px 3px rgba(40,42,110,.05);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.5}
+.wrap{max-width:1200px;margin:0 auto;padding:22px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
+h1{font-size:31px;font-weight:600;margin:0 0 5px;letter-spacing:.5px;color:var(--primary);line-height:1.25}
+.sub{color:var(--muted);font-size:13px;letter-spacing:.5px;margin:0}
+.controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:transparent;padding:7px 12px;font-size:13px;cursor:pointer;color:var(--muted)}
+.seg button.on{background:var(--primary);color:#fff;font-weight:500}
+.seg.page button.on{background:var(--primary)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.btn:hover{border-color:var(--primary2);color:var(--primary)}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.primary:hover{background:#2d31ab;color:#fff}
+input[type=file]{display:none}
+.monthpick{font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);cursor:pointer}
+.banner{background:var(--primary5);border:1px solid #dcdffb;border-radius:10px;padding:9px 15px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:14px;font-size:13px}
+.banner b{color:var(--primary);font-weight:600}
+.banner .dot{color:#c2c5e8}
+.statgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:11px;margin-bottom:18px}
+.statcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px 13px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.statcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--primary3)}
+.statcard.ret::before{background:var(--coral)}
+.statcard.net::before{background:var(--primary)}
+.statcard.mini::before{background:var(--primary2)}
+.statcard.oled::before{background:var(--violet)}
+.statcard.ratio::before{background:var(--gold)}
+.statcard .lab{font-size:12px;color:var(--muted);letter-spacing:.2px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statcard .val{font-size:24px;font-weight:600;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1.15}
+.statcard .unit{font-size:12px;font-weight:400;color:var(--muted);margin-left:2px}
+.statcard.net .val{color:var(--primary)}
+.statcard.ret .val{color:var(--coral)}
+.statcard.mini .val{color:var(--primary2)}
+.statcard.oled .val{color:var(--violet)}
+.statcard.ratio .val{color:var(--gold)}
+@media(max-width:980px){.statgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:17px 20px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h2{font-size:15px;font-weight:600;margin:0 0 3px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+.card .desc{font-size:12px;color:var(--muted);margin:0 0 13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.tabs{display:inline-flex;gap:4px;background:var(--bg);padding:3px;border-radius:9px;margin-bottom:12px}
+.tabs button{border:0;background:transparent;padding:6px 13px;border-radius:7px;font-size:13px;cursor:pointer;color:var(--muted)}
+.tabs button.on{background:var(--card);color:var(--primary);font-weight:500;box-shadow:var(--shadow)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--muted);font-size:12px;white-space:nowrap;background:#fafaff;position:sticky;top:0;z-index:1}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody tr:hover{background:#f6f6fd}
+.rank{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;background:var(--bg);color:var(--muted);font-size:12px;font-weight:500}
+.rank.top{background:var(--primary);color:#fff}
+.bar-wrap{display:flex;align-items:center;gap:8px}
+.bar-track{flex:1;height:7px;background:var(--bg);border-radius:4px;min-width:50px;overflow:hidden}
+.bar-fill{height:100%;background:var(--primary2);border-radius:4px}
+.bar-fill.alt{background:var(--primary3)}
+.pct{color:var(--muted);font-size:12px;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.scroll{max-height:400px;overflow:auto;border:1px solid var(--line);border-radius:9px}
+.scroll::-webkit-scrollbar{width:8px;height:8px}
+.scroll::-webkit-scrollbar-thumb{background:#d3d5e8;border-radius:4px}
+.daily-chart{display:flex;align-items:flex-end;gap:6px;height:175px;padding:8px 4px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+.dc{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.dc .v{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.dc .b{width:100%;max-width:46px;background:var(--primary3);border-radius:4px 4px 0 0;min-height:2px}
+.dc.hi .b{background:var(--primary)}
+.dc .d{font-size:11px;color:var(--muted);white-space:nowrap}
+.pie-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.pie-svg{flex:0 0 auto}
+.legend{flex:1;min-width:150px}
+.lg{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:13px}
+.lg .sw{width:10px;height:10px;border-radius:2px;flex:0 0 auto}
+.lg .nm{flex:1}
+.lg .vv{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.online-box{display:flex;gap:10px}
+.online-item{flex:1;background:var(--bg);border-radius:9px;padding:11px 13px}
+.online-item .lab{font-size:12px;color:var(--muted)}
+.online-item .val{font-size:21px;font-weight:600;margin:2px 0 3px}
+.online-item .pct{color:var(--primary)}
+.online-bar{height:11px;border-radius:6px;overflow:hidden;display:flex;margin-top:10px}
+.online-bar .on{background:var(--primary)}
+.online-bar .off{background:var(--primary3)}
+.share-row{display:grid;grid-template-columns:130px 1fr 62px;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}
+.share-row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.share-row .tr{height:8px;background:var(--bg);border-radius:4px;overflow:hidden}
+.share-row .fl{height:100%;background:var(--primary2);border-radius:4px}
+.share-row .vv{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.more-btn{margin-top:6px;font-size:12px;color:var(--primary);cursor:pointer;background:none;border:0;padding:4px 0}
+.more-btn:hover{text-decoration:underline}
+.note{font-size:12px;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:8px;padding:10px 14px;margin-top:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+.toast.show{opacity:1}
+.modal{position:fixed;inset:0;background:rgba(29,31,58,.48);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal.show{display:flex}
+.modal-box{background:var(--card);border-radius:14px;padding:24px 26px;width:100%;max-width:360px;box-shadow:0 12px 40px rgba(29,31,58,.22)}
+.modal-box h3{font-size:17px;font-weight:600;margin:0 0 6px;color:var(--primary)}
+.modal-box p{font-size:12px;color:var(--muted);margin:0 0 16px}
+.modal-box input[type=password]{width:100%;padding:10px 12px;font-size:14px;border:1px solid var(--line);border-radius:9px;outline:none;background:var(--bg);color:var(--ink)}
+.modal-box input[type=password]:focus{border-color:var(--primary2)}
+.modal-act{display:flex;gap:9px;margin-top:14px}
+.modal-act button{flex:1;padding:9px;border-radius:9px;font-size:13px;cursor:pointer}
+.modal-act .ok{background:var(--primary);color:#fff;border:1px solid var(--primary)}
+.modal-act .cancel{background:var(--card);color:var(--muted);border:1px solid var(--line)}
+.pwd-err{color:var(--coral);font-size:12px;margin-top:8px;min-height:16px}
+.mini{font-size:11px;color:var(--muted);font-weight:400}
+.inv-kpis{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.inv-kpi{background:var(--bg);border-radius:9px;padding:10px 16px;flex:1;min-width:130px}
+.inv-kpi .lab{font-size:12px;color:var(--muted)}
+.inv-kpi .val{font-size:20px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1 id="title">哥伦比亚松下销售零售数据看板</h1>
+    <p class="sub" id="subtitle">Panasonic Colombia · 零售终端销量监控</p>
+  </div>
+  <div class="controls">
+    <div class="seg page" id="pageSeg">
+      <button data-page="month" class="on" id="pgMonth">月度看板</button>
+      <button data-page="cum" id="pgCum">累计看板</button>
+    </div>
+    <select class="monthpick" id="monthPick" style="display:none"></select>
+    <div class="seg" id="langSeg">
+      <button data-lang="zh" class="on">中文</button>
+      <button data-lang="es">Español</button>
+    </div>
+    <button class="btn primary" id="uploadBtn"><span id="uploadTxt">上传 Excel 数据</span></button>
+    <button class="btn" id="shareBtn"><span id="shareTxt">分享看板</span></button>
+    <button class="btn" id="resetBtn" style="display:none"><span id="resetTxt">恢复示例</span></button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+</header>
+
+<div class="banner" id="banner"></div>
+<div class="statgrid" id="statgrid"></div>
+
+<div class="card">
+  <h2 id="hDaily"></h2>
+  <p class="desc" id="dDaily"></p>
+  <div class="daily-chart" id="dailyChart"></div>
+  <div class="scroll" id="trendScroll"><table id="dailyTable"></table></div>
+</div>
+
+<div class="card">
+  <h2 id="hModel"></h2>
+  <p class="desc" id="dModel"></p>
+  <div class="scroll"><table id="modelTable"></table></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h2 id="hSize"></h2>
+    <p class="desc" id="dSize"></p>
+    <div id="sizeBox"></div>
+  </div>
+  <div class="card">
+    <h2 id="hTech"></h2>
+    <p class="desc" id="dTech"></p>
+    <div id="techBox"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 id="hOnline"></h2>
+  <p class="desc" id="dOnline"></p>
+  <div id="onlineBox"></div>
+</div>
+
+<div class="card">
+  <h2 id="hStore"></h2>
+  <p class="desc" id="dStore"></p>
+  <div class="tabs" id="storeTabs">
+    <button data-lv="chain" class="on" id="tabChain"></button>
+    <button data-lv="store" id="tabStore"></button>
+  </div>
+  <div class="scroll"><table id="storeTable"></table></div>
+</div>
+
+<div class="card">
+  <h2 id="hCity"></h2>
+  <p class="desc" id="dCity"></p>
+  <div id="cityBox"></div>
+</div>
+
+<div class="card">
+  <h2 id="hInv"></h2>
+  <p class="desc" id="dInv"></p>
+  <div class="inv-kpis" id="invKpis"></div>
+  <div class="tabs" id="invTabs">
+    <button data-ilv="model" class="on" id="invTabModel"></button>
+    <button data-ilv="chain" id="invTabChain"></button>
+  </div>
+  <div class="scroll"><table id="invTable"></table></div>
+</div>
+
+<div class="note" id="footnote"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="loginModal">
+  <div class="modal-box">
+    <div class="seg" id="loginLangSeg" style="margin-bottom:16px">
+      <button data-lang="zh" class="on">中文</button>
+      <button data-lang="es">Español</button>
+    </div>
+    <h3 id="viewTitle">访问验证</h3>
+    <p id="viewDesc">请输入访问口令查看销售数据看板</p>
+    <input type="password" id="viewPwdInput" placeholder="请输入访问口令" autocomplete="off">
+    <div class="pwd-err" id="viewPwdErr"></div>
+    <div class="modal-act"><button class="ok" id="viewLoginOk">进入看板</button></div>
+  </div>
+</div>
+<div class="modal" id="pwdModal">
+  <div class="modal-box">
+    <h3 id="pwdTitle">上传数据需要密码</h3>
+    <p id="pwdDesc">请输入上传人密码以导入 Excel 数据</p>
+    <input type="password" id="pwdInput" placeholder="请输入密码" autocomplete="off">
+    <div class="pwd-err" id="pwdErr"></div>
+    <div class="modal-act">
+      <button class="cancel" id="pwdCancel">取消</button>
+      <button class="ok" id="pwdOk">确认上传</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let lang='zh', pageMode='month', selectedMonth=null;
+let storeLevel='chain', invLevel='model', expandCity=false;
+let store={months:{},inv:{total:0,avail:0,res:0,rows:0,models:[],chains:[]}};
+let authed=false;
+function monthKeys(){return Object.keys(store.months).sort();}
+function latestMonth(){const k=monthKeys();return k[k.length-1];}
+function defaultMonthKey(){const k=monthKeys();return k[0]||'';}
+async function fetchData(){
+  const r=await fetch('/api/data',{credentials:'same-origin'});
+  if(r.status===401){showLogin();return false;}
+  if(!r.ok)throw new Error('data '+r.status);
+  store=await r.json();
+  if(!selectedMonth||!store.months[selectedMonth])selectedMonth=latestMonth();
+  authed=true;
+  hideLogin();
+  render();
+  return true;
+}
+
+function mergeMonths(){
+  const keys=monthKeys();
+  const sumDim=(getList,extra)=>{
+    const m=new Map();
+    for(const k of keys){for(const x of (getList(store.months[k])||[])){
+      let a=m.get(x.name);if(!a){a={name:x.name,net:0,gross:0,ret:0};if(extra)a[extra]=store.months[k]&&x[extra]||'';m.set(x.name,a);}
+      a.net+=x.net;a.gross+=x.gross;a.ret+=x.ret;
+      if(extra&&!a[extra]&&x[extra])a[extra]=x[extra];
+    }}
+    return [...m.values()].sort((a,b)=>b.net-a.net);
+  };
+  let net=0,gross=0,ret=0,rows=0,dup=0,days=0,ds='9999',de='0000';
+  const monthly=keys.map(k=>{
+    const m=store.months[k].meta;
+    net+=m.total_net;gross+=m.total_gross;ret+=m.total_ret;rows+=m.rows;dup+=(m.dup_removed||0);days+=m.days;
+    if(m.date_start<ds)ds=m.date_start;if(m.date_end>de)de=m.date_end;
+    return {month:k,net:m.total_net,gross:m.total_gross,ret:m.total_ret,date_start:m.date_start,date_end:m.date_end};
+  });
+  const online={online:0,offline:0};
+  for(const k of keys){online.online+=(store.months[k].online.online||0);online.offline+=(store.months[k].online.offline||0);}
+  return {meta:{date_start:ds,date_end:de,days:days,rows:rows,dup_removed:dup,total_net:net,total_gross:gross,total_ret:ret,months:keys.length},
+          monthly,models:sumDim(m=>m.models),chains:sumDim(m=>m.chains),
+          stores:sumDim(m=>m.stores,'chain').map(x=>({...x,chain:x.chain||''})),
+          size:sumDim(m=>m.size),tech:sumDim(m=>m.tech),city:sumDim(m=>m.city),online};
+}
+function activeView(){
+  const v=pageMode==='cum'?mergeMonths():store.months[selectedMonth]||store.months[latestMonth()];
+  return {...v,inv:store.inv,isCum:pageMode==='cum'};
+}
+
+const T={
+ zh:{
+  title:'哥伦比亚松下销售零售数据看板', subtitle:'Panasonic Colombia · 零售终端销量监控',
+  pgMonth:'月度看板', pgCum:'累计看板', upload:'上传 Excel 数据', reset:'恢复示例',
+  period:'统计周期', cumPeriod:'累计周期', months:'个月', days:'天', rows:'有效明细', dedup:'已去除 {n} 行完全重复记录',
+  tGross:'销量', tRet:'退货', tNet:'净销量', tRatio:'Mini LED + OLED 占比', unit:'台',
+  hDaily:'每日销售数量', dDaily:'按日统计的净销量动态，共 {n} 天',
+  hMonthly:'月度销售趋势', dMonthly:'按月汇总的净销量趋势，累计 {n} 个月',
+  date:'日期', month:'月份', gross:'销量', ret:'退货', net:'净销量', share:'占比',
+  hModel:'型号销量排名', dModel:'全部 {n} 个型号，按净销量从高到低（仅保留尺寸与型号名）',
+  rank:'排名', model:'型号',
+  hSize:'尺寸段销量占比', dSize:'按电视尺寸区间归集（饼图）',
+  hTech:'显示技术销量占比', dTech:'按显示技术归集（饼图）',
+  hOnline:'线上 / 线下占比', dOnline:'按 UN 渠道划分（Internet 为线上）',
+  online:'线上', offline:'线下',
+  hStore:'门店销量排名', dStore:'两级展示：按连锁渠道汇总，并可下钻到全部 {n} 个卖场',
+  tabChain:'按连锁', tabStore:'按卖场',
+  store:'门店 / 卖场', chain:'所属连锁',
+  hCity:'城市销量占比', dCity:'按城市归集，共 {n} 个城市',
+  expand:'展开全部', collapse:'收起',
+  hInv:'库存分析', dInv:'Inv 工作表最新库存快照，按型号与连锁归集（台数）',
+  invTotal:'总库存', invAvail:'可用库存', invRes:'预留库存', invRows:'库存明细行',
+  invTabModel:'按型号库存', invTabChain:'按连锁库存',
+  invModel:'型号', invChain:'连锁', invQty:'库存台数', invQtyAvail:'可用台数',
+  footnote:'口径：整行完全重复仅计一次；销量/退货/净销量单独展示；型号与门店按净销量完整排名，无 Top 截断；库存取最新快照。上传 Excel 后按月份归档，同月重传将替换该月，累计看板自动叠加所有月份。',
+  toastUpload:'已导入并归档 {n} 个月数据', toastReset:'已恢复示例数据', toastErr:'解析失败，请确认包含 Sales 工作表及标准表头',
+  loaded:'本地累计库', sample:'示例数据', needMore:'当前累计库仅 {n} 个月，继续上传更多月份即可看到多月趋势',
+  pwdTitle:'上传数据需要密码', pwdDesc:'请输入上传人密码以导入 Excel 数据', pwdOk:'确认上传', pwdCancel:'取消', pwdBad:'密码错误，请重试', pwdPh:'请输入密码',
+  uploading:'正在上传并分析…', shareBtn:'分享看板', shareTxt:'分享看板', shareCopied:'看板链接已复制，发给同事即可查看', shareHint:'把此链接发给同事', viewTitle:'访问验证', viewDesc:'请输入访问口令查看销售数据看板', viewLoginOk:'进入看板', viewBad:'访问口令错误，请重试', viewPh:'请输入访问口令'
+ },
+ es:{
+  title:'Tablero de Ventas Minoristas de Panasonic Colombia', subtitle:'Panasonic Colombia · Monitoreo de ventas en punto de venta',
+  pgMonth:'Vista mensual', pgCum:'Vista acumulada', upload:'Cargar Excel', reset:'Restaurar',
+  period:'Período', cumPeriod:'Período acumulado', months:'meses', days:'días', rows:'registros válidos', dedup:'Se eliminaron {n} filas duplicadas',
+  tGross:'Ventas', tRet:'Devoluciones', tNet:'Ventas netas', tRatio:'Participación Mini LED + OLED', unit:'und.',
+  hDaily:'Ventas diarias', dDaily:'Unidades netas por día, {n} días en total',
+  hMonthly:'Tendencia mensual', dMonthly:'Unidades netas por mes, {n} meses acumulados',
+  date:'Fecha', month:'Mes', gross:'Ventas', ret:'Dev.', net:'Neto', share:'%',
+  hModel:'Ranking de ventas por modelo', dModel:'Los {n} modelos completos por ventas netas (solo tamaño y modelo)',
+  rank:'Pos.', model:'Modelo',
+  hSize:'Participación por tamaño', dSize:'Agrupado por rango de pulgadas (gráfico circular)',
+  hTech:'Participación por tecnología', dTech:'Agrupado por tecnología de pantalla (gráfico circular)',
+  hOnline:'Ventas online / offline', dOnline:'Según campo UN (Internet = online)',
+  online:'Online', offline:'Offline',
+  hStore:'Ranking de ventas por tienda', dStore:'Dos niveles: por cadena y detalle de los {n} puntos de venta',
+  tabChain:'Por cadena', tabStore:'Por tienda',
+  store:'Tienda / Punto de venta', chain:'Cadena',
+  hCity:'Participación por ciudad', dCity:'Agrupado por ciudad, {n} ciudades',
+  expand:'Ver todas', collapse:'Contraer',
+  hInv:'Análisis de inventario', dInv:'Instantánea más reciente de existencias (hoja Inv)',
+  invTotal:'Stock total', invAvail:'Stock disponible', invRes:'Stock reservado', invRows:'filas de inventario',
+  invTabModel:'Stock por modelo', invTabChain:'Stock por cadena',
+  invModel:'Modelo', invChain:'Cadena', invQty:'Unidades', invQtyAvail:'Disponibles',
+  footnote:'Criterio: filas duplicadas se cuentan una vez; ventas / devoluciones / neto se muestran por separado; modelos y tiendas completos sin recorte Top; inventario = última instantánea. Al cargar Excel se archiva por mes; recargar el mismo mes lo reemplaza; la vista acumulada suma todos los meses.',
+  toastUpload:'Importados {n} meses de datos', toastReset:'Datos de ejemplo restaurados', toastErr:'Error al procesar, verifique la hoja Sales',
+  loaded:'Datos acumulados', sample:'Datos de ejemplo', needMore:'Solo {n} mes acumulado; cargue más meses para ver la tendencia',
+  pwdTitle:'Se requiere contraseña', pwdDesc:'Ingrese la contraseña para importar datos Excel', pwdOk:'Confirmar', pwdCancel:'Cancelar', pwdBad:'Contraseña incorrecta', pwdPh:'Ingrese la contraseña',
+  uploading:'Analizando…', shareBtn:'Compartir', shareTxt:'Compartir', shareCopied:'Enlace copiado, compártalo con su equipo', shareHint:'Comparta este enlace', viewTitle:'Acceso', viewDesc:'Ingrese la clave de acceso al tablero', viewLoginOk:'Entrar', viewBad:'Clave incorrecta', viewPh:'Clave de acceso'
+ },
+ en:{
+  title:'Panasonic Colombia Retail Sales Dashboard', subtitle:'Panasonic Colombia · Point-of-sale volume monitoring',
+  pgMonth:'Monthly view', pgCum:'Cumulative view', upload:'Upload Excel', reset:'Reset',
+  period:'Period', cumPeriod:'Cumulative period', months:'months', days:'days', rows:'valid records', dedup:'{n} exact duplicate rows removed',
+  tGross:'Sales', tRet:'Returns', tNet:'Net sales', tRatio:'Mini LED + OLED share', unit:'units',
+  hDaily:'Daily sales volume', dDaily:'Net units by day, {n} days in total',
+  hMonthly:'Monthly sales trend', dMonthly:'Net units by month, {n} months accumulated',
+  date:'Date', month:'Month', gross:'Sales', ret:'Ret.', net:'Net', share:'%',
+  hModel:'Sales ranking by model', dModel:'All {n} models by net sales (size + model name only)',
+  rank:'#', model:'Model',
+  hSize:'Share by screen size', dSize:'Grouped by inch range (pie chart)',
+  hTech:'Share by display technology', dTech:'Grouped by panel technology (pie chart)',
+  hOnline:'Online / offline share', dOnline:'By UN channel (Internet = online)',
+  online:'Online', offline:'Offline',
+  hStore:'Sales ranking by store', dStore:'Two levels: by chain and drill-down to all {n} stores',
+  tabChain:'By chain', tabStore:'By store',
+  store:'Store / Outlet', chain:'Chain',
+  hCity:'Share by city', dCity:'Grouped by city, {n} cities',
+  expand:'Show all', collapse:'Collapse',
+  hInv:'Inventory analysis', dInv:'Latest inventory snapshot (Inv sheet), by model and chain',
+  invTotal:'Total stock', invAvail:'Available stock', invRes:'Reserved stock', invRows:'inventory rows',
+  invTabModel:'Stock by model', invTabChain:'Stock by chain',
+  invModel:'Model', invChain:'Chain', invQty:'Units', invQtyAvail:'Available',
+  footnote:'Method: exact duplicate rows counted once; sales / returns / net shown separately; models and stores fully ranked without Top truncation; inventory = latest snapshot. Uploads are archived by month; re-uploading a month replaces it; cumulative view sums all months.',
+  toastUpload:'Imported {n} month(s) of data', toastReset:'Sample data restored', toastErr:'Parse failed, verify Sales sheet and headers',
+  loaded:'Local cumulative store', sample:'Sample data', needMore:'Only {n} month accumulated; upload more months to see a multi-month trend',
+  pwdTitle:'Password required', pwdDesc:'Enter the uploader password to import Excel data', pwdOk:'Confirm', pwdCancel:'Cancel', pwdBad:'Wrong password, please retry', pwdPh:'Enter password',
+  uploading:'Uploading and analyzing…', shareBtn:'Share', shareTxt:'Share', shareCopied:'Dashboard link copied, share with your team', shareHint:'Share this link', viewTitle:'Access', viewDesc:'Enter the access password to view the dashboard', viewLoginOk:'Enter', viewBad:'Wrong access password', viewPh:'Access password'
+ }
+};
+const f=n=>Number(n).toLocaleString('zh-CN');
+const pct=(v,t)=>t?(v/t*100).toFixed(1)+'%':'0%';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const t=(k,...a)=>{let s=T[lang][k]||k;a.forEach((v,i)=>s=s.replace('{'+i+'}',v).replace('{n}',v));return s;};
+const PIE=['#3a3ec8','#8b5cf0','#6a6ee2','#d99b52','#a6a9f0','#d9636b','#c9cbfb','#e0d9f7'];
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2800);}
+
+function pie(list,total){
+  const sum=list.reduce((s,x)=>s+Math.max(0,x.net),0)||1;
+  const R=62,r=40,cx=72,cy=72;
+  let a0=-Math.PI/2,paths='';
+  list.forEach((x,i)=>{
+    const ang=Math.max(0,x.net)/sum*Math.PI*2,a1=a0+ang;
+    const ox0=cx+R*Math.cos(a0),oy0=cy+R*Math.sin(a0),ox1=cx+R*Math.cos(a1),oy1=cy+R*Math.sin(a1);
+    const ix1=cx+r*Math.cos(a1),iy1=cy+r*Math.sin(a1),ix0=cx+r*Math.cos(a0),iy0=cy+r*Math.sin(a0);
+    if(ang>0.0001)paths+=`<path d="M${ox0.toFixed(2)} ${oy0.toFixed(2)} A${R} ${R} 0 ${ang>Math.PI?1:0} 1 ${ox1.toFixed(2)} ${oy1.toFixed(2)} L${ix1.toFixed(2)} ${iy1.toFixed(2)} A${r} ${r} 0 ${ang>Math.PI?1:0} 0 ${ix0.toFixed(2)} ${iy0.toFixed(2)} Z" fill="${PIE[i%PIE.length]}" stroke="#fff" stroke-width="1.5"/>`;
+    a0=a1;
+  });
+  const svg=`<svg class="pie-svg" width="144" height="144" viewBox="0 0 144 144" role="img"><title>donut</title>${paths}<text x="${cx}" y="${cy-3}" text-anchor="middle" font-size="11" fill="#8b8dab">${t('tNet')}</text><text x="${cx}" y="${cy+15}" text-anchor="middle" font-size="15" font-weight="600" fill="#1d1f3a">${f(total)}</text></svg>`;
+  const legend=list.map((x,i)=>`<div class="lg"><span class="sw" style="background:${PIE[i%PIE.length]}"></span><span class="nm">${esc(x.name)}</span><span class="vv">${f(x.net)} · ${pct(x.net,sum)}</span></div>`).join('');
+  return `<div class="pie-row">${svg}<div class="legend">${legend}</div></div>`;
+}
+
+function render(){
+  const view=activeView(),m=view.meta,isCum=view.isCum;
+  document.getElementById('title').textContent=t('title');
+  document.getElementById('subtitle').textContent=t('subtitle');
+  document.getElementById('pgMonth').textContent=t('pgMonth');
+  document.getElementById('pgCum').textContent=t('pgCum');
+  document.getElementById('uploadTxt').textContent=t('upload');
+  document.getElementById('resetTxt').textContent=t('reset');
+  document.getElementById('tabChain').textContent=t('tabChain');
+  document.getElementById('tabStore').textContent=t('tabStore');
+  document.getElementById('invTabModel').textContent=t('invTabModel');
+  document.getElementById('invTabChain').textContent=t('invTabChain');
+  document.getElementById('footnote').textContent=t('footnote');
+  document.getElementById('pwdTitle').textContent=t('pwdTitle');
+  document.getElementById('pwdDesc').textContent=t('pwdDesc');
+  document.getElementById('pwdOk').textContent=t('pwdOk');
+  document.getElementById('pwdCancel').textContent=t('pwdCancel');
+  document.getElementById('pwdErr').textContent='';
+  document.getElementById('pwdInput').placeholder=t('pwdPh');
+  document.getElementById('shareTxt').textContent=t('shareBtn');
+  document.getElementById('viewTitle').textContent=t('viewTitle');
+  document.getElementById('viewDesc').textContent=t('viewDesc');
+  document.getElementById('viewLoginOk').textContent=t('viewLoginOk');
+  document.getElementById('viewPwdInput').placeholder=t('viewPh');
+
+  // page + month picker
+  document.querySelectorAll('#pageSeg button').forEach(x=>x.classList.toggle('on',x.dataset.page===pageMode));
+  const mp=document.getElementById('monthPick');
+  if(pageMode==='month'&&monthKeys().length>1){
+    mp.style.display='inline-block';
+    mp.innerHTML=monthKeys().slice().reverse().map(k=>`<option value="${k}" ${k===selectedMonth?'selected':''}>${k}</option>`).join('');
+  }else mp.style.display='none';
+  document.getElementById('resetBtn').style.display='inline-flex';
+
+  const periodLabel=isCum?t('cumPeriod'):t('period');
+  const span=isCum?`${m.months||monthKeys().length} ${t('months')}`:`${m.days} ${t('days')}`;
+  const range=isCum?`${m.date_start} ~ ${m.date_end}`:`${m.date_start} ~ ${m.date_end}`;
+  document.getElementById('banner').innerHTML=
+    `<span>${periodLabel}：<b>${range}</b>（${span}）</span>`+
+    `<span class="dot">|</span><span>${t('rows')}：<b>${f(m.rows)}</b></span>`+
+    (m.dup_removed?`<span class="dot">|</span><span>${t('dedup',f(m.dup_removed))}</span>`:'')+
+    `<span class="dot">|</span><span>${monthKeys().length>1?t('loaded'):t('sample')}</span>`;
+
+  const techVal=nm=>{const x=(view.tech||[]).find(z=>z.name===nm);return x?x.net:0;};
+  const mini=techVal('Mini LED'),oled=techVal('OLED');
+  const ratio=m.total_net?(mini+oled)/m.total_net*100:0;
+  document.getElementById('statgrid').innerHTML=
+    `<div class="statcard"><div class="lab">${t('tGross')}</div><div class="val">${f(m.total_gross)}<span class="unit">${t('unit')}</span></div></div>`+
+    `<div class="statcard ret"><div class="lab">${t('tRet')}</div><div class="val">${f(m.total_ret)}<span class="unit">${t('unit')}</span></div></div>`+
+    `<div class="statcard net"><div class="lab">${t('tNet')}</div><div class="val">${f(m.total_net)}<span class="unit">${t('unit')}</span></div></div>`+
+    `<div class="statcard mini"><div class="lab">Mini LED</div><div class="val">${f(mini)}<span class="unit">${t('unit')}</span></div></div>`+
+    `<div class="statcard oled"><div class="lab">OLED</div><div class="val">${f(oled)}<span class="unit">${t('unit')}</span></div></div>`+
+    `<div class="statcard ratio"><div class="lab">${t('tRatio')}</div><div class="val">${ratio.toFixed(1)}<span class="unit">%</span></div></div>`;
+
+  // Trend (daily for month, monthly for cumulative)
+  const trend=isCum?view.monthly:view.daily;
+  document.getElementById('hDaily').textContent=isCum?t('hMonthly'):t('hDaily');
+  document.getElementById('dDaily').textContent=(isCum?t('dMonthly',trend.length):t('dDaily',trend.length))+(isCum&&trend.length<2?' · '+t('needMore',trend.length):'');
+  const maxV=Math.max(...trend.map(d=>d.net),1);
+  document.getElementById('dailyChart').innerHTML=trend.map(d=>{
+    const label=isCum?d.month:d.date.slice(5);
+    return `<div class="dc ${d.net===maxV?'hi':''}" title="${esc(label)}: ${f(d.net)}"><span class="v">${f(d.net)}</span><div class="b" style="height:${Math.round(d.net/maxV*125)}px"></div><span class="d">${esc(label)}</span></div>`;
+  }).join('');
+  document.getElementById('dailyTable').innerHTML=
+    `<thead><tr><th>${isCum?t('month'):t('date')}</th><th class="num">${t('gross')}</th><th class="num">${t('ret')}</th><th class="num">${t('net')}</th><th class="num">${t('share')}</th></tr></thead><tbody>`+
+    trend.map(d=>`<tr><td>${esc(isCum?d.month:d.date)}</td><td class="num">${f(d.gross)}</td><td class="num">${d.ret?'-'+f(d.ret):'0'}</td><td class="num"><b>${f(d.net)}</b></td><td class="num">${pct(d.net,m.total_net)}</td></tr>`).join('')+'</tbody>';
+
+  // Models
+  document.getElementById('hModel').textContent=t('hModel');
+  document.getElementById('dModel').textContent=t('dModel',view.models.length);
+  const mmax=Math.max(...view.models.map(x=>x.net),1);
+  document.getElementById('modelTable').innerHTML=
+    `<thead><tr><th style="width:52px">${t('rank')}</th><th>${t('model')}</th><th class="num">${t('net')}</th><th style="width:170px">${t('share')}</th></tr></thead><tbody>`+
+    view.models.map((x,i)=>`<tr><td><span class="rank ${i<3?'top':''}">${i+1}</span></td><td><b>${esc(x.name)}</b></td><td class="num"><b>${f(x.net)}</b></td><td><div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${i<3?'':'alt'}" style="width:${(x.net/mmax*100).toFixed(1)}%"></div></div><span class="pct">${pct(x.net,m.total_net)}</span></div></td></tr>`).join('')+'</tbody>';
+
+  // Size & Tech pie
+  document.getElementById('hSize').textContent=t('hSize');
+  document.getElementById('dSize').textContent=t('dSize');
+  document.getElementById('sizeBox').innerHTML=pie(view.size,m.total_net);
+  document.getElementById('hTech').textContent=t('hTech');
+  document.getElementById('dTech').textContent=t('dTech');
+  document.getElementById('techBox').innerHTML=pie(view.tech,m.total_net);
+
+  // Online
+  document.getElementById('hOnline').textContent=t('hOnline');
+  document.getElementById('dOnline').textContent=t('dOnline');
+  const on=view.online.online||0,off=view.online.offline||0,tot=on+off||1;
+  document.getElementById('onlineBox').innerHTML=
+    `<div class="online-box"><div class="online-item"><div class="lab">${t('online')}</div><div class="val">${f(on)}</div><div class="pct">${pct(on,tot)}</div></div>`+
+    `<div class="online-item"><div class="lab">${t('offline')}</div><div class="val">${f(off)}</div><div class="pct">${pct(off,tot)}</div></div></div>`+
+    `<div class="online-bar"><div class="on" style="width:${(on/tot*100).toFixed(1)}%"></div><div class="off" style="width:${(off/tot*100).toFixed(1)}%"></div></div>`;
+
+  // Stores
+  document.getElementById('hStore').textContent=t('hStore');
+  document.getElementById('dStore').textContent=t('dStore',view.stores.length);
+  const list=storeLevel==='chain'?view.chains:view.stores;
+  const smax=Math.max(...list.map(x=>x.net),1);
+  document.getElementById('storeTable').innerHTML=
+    `<thead><tr><th style="width:52px">${t('rank')}</th><th>${t('store')}</th>${storeLevel==='store'?`<th>${t('chain')}</th>`:''}<th class="num">${t('net')}</th><th style="width:170px">${t('share')}</th></tr></thead><tbody>`+
+    list.map((x,i)=>`<tr><td><span class="rank ${i<3?'top':''}">${i+1}</span></td><td><b>${esc(x.name)}</b></td>${storeLevel==='store'?`<td class="mini">${esc(x.chain||'')}</td>`:''}<td class="num"><b>${f(x.net)}</b></td><td><div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${i<3?'':'alt'}" style="width:${(x.net/smax*100).toFixed(1)}%"></div></div><span class="pct">${pct(x.net,m.total_net)}</span></div></td></tr>`).join('')+'</tbody>';
+
+  // City
+  document.getElementById('hCity').textContent=t('hCity');
+  document.getElementById('dCity').textContent=t('dCity',view.city.length);
+  const cshow=expandCity?view.city:view.city.slice(0,10);
+  const cmax=Math.max(...view.city.map(x=>x.net),1);
+  let cityHtml=cshow.map(x=>`<div class="share-row"><span class="nm" title="${esc(x.name)}">${esc(x.name)}</span><div class="tr"><div class="fl" style="width:${(x.net/cmax*100).toFixed(1)}%"></div></div><span class="vv">${f(x.net)} · ${pct(x.net,m.total_net)}</span></div>`).join('');
+  if(view.city.length>10)cityHtml+=`<button class="more-btn" id="cityMore">${expandCity?t('collapse'):t('expand')+' ('+view.city.length+')'}</button>`;
+  document.getElementById('cityBox').innerHTML=cityHtml;
+
+  // Inventory (latest snapshot)
+  const inv=store.inv||{total:0,avail:0,res:0,rows:0,models:[],chains:[]};
+  document.getElementById('hInv').textContent=t('hInv');
+  document.getElementById('dInv').textContent=t('dInv');
+  document.getElementById('invKpis').innerHTML=
+    `<div class="inv-kpi"><div class="lab">${t('invTotal')}</div><div class="val">${f(inv.total)} ${t('unit')}</div></div>`+
+    `<div class="inv-kpi"><div class="lab">${t('invAvail')}</div><div class="val">${f(inv.avail)} ${t('unit')}</div></div>`+
+    `<div class="inv-kpi"><div class="lab">${t('invRes')}</div><div class="val">${f(inv.res)} ${t('unit')}</div></div>`+
+    `<div class="inv-kpi"><div class="lab">${t('invRows')}</div><div class="val">${f(inv.rows)}</div></div>`;
+  const il=invLevel==='model'?inv.models:inv.chains;
+  const imax=Math.max(...il.map(x=>x.total),1);
+  document.getElementById('invTable').innerHTML=
+    `<thead><tr><th style="width:52px">${t('rank')}</th><th>${invLevel==='model'?t('invModel'):t('invChain')}</th><th class="num">${t('invQty')}</th><th class="num">${t('invQtyAvail')}</th><th style="width:170px">${t('share')}</th></tr></thead><tbody>`+
+    il.map((x,i)=>`<tr><td><span class="rank ${i<3?'top':''}">${i+1}</span></td><td><b>${esc(x.name)}</b></td><td class="num"><b>${f(x.total)}</b></td><td class="num">${f(x.avail)}</td><td><div class="bar-wrap"><div class="bar-track"><div class="bar-fill ${i<3?'':'alt'}" style="width:${(x.total/imax*100).toFixed(1)}%"></div></div><span class="pct">${pct(x.total,inv.total)}</span></div></td></tr>`).join('')+'</tbody>';
+}
+
+document.getElementById('pageSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pageMode=b.dataset.page;if(pageMode==='month'&&!store.months[selectedMonth])selectedMonth=latestMonth();render();});
+document.getElementById('monthPick').addEventListener('change',e=>{selectedMonth=e.target.value;render();});
+function setLang(l){
+  lang=l;
+  ['langSeg','loginLangSeg'].forEach(id=>document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.toggle('on',x.dataset.lang===l)));
+  // 登录弹窗文案即时切换（此时主界面可能尚未渲染）
+  document.getElementById('viewTitle').textContent=T[lang].viewTitle;
+  document.getElementById('viewDesc').textContent=T[lang].viewDesc;
+  document.getElementById('viewLoginOk').textContent=T[lang].viewLoginOk;
+  document.getElementById('viewPwdInput').placeholder=T[lang].viewPh;
+  document.getElementById('viewPwdErr').textContent='';
+  if(authed)render();
+}
+document.getElementById('langSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setLang(b.dataset.lang);});
+document.getElementById('loginLangSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setLang(b.dataset.lang);});
+document.getElementById('storeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;storeLevel=b.dataset.lv;document.querySelectorAll('#storeTabs button').forEach(x=>x.classList.toggle('on',x===b));render();});
+document.getElementById('invTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;invLevel=b.dataset.ilv;document.querySelectorAll('#invTabs button').forEach(x=>x.classList.toggle('on',x===b));render();});
+document.addEventListener('click',e=>{if(e.target.id==='cityMore'){expandCity=!expandCity;render();}});
+const UPLOAD_PWD='Panasonic2026';
+document.getElementById('uploadBtn').addEventListener('click',()=>{
+  document.getElementById('pwdErr').textContent='';
+  document.getElementById('pwdInput').value='';
+  document.getElementById('pwdModal').classList.add('show');
+  setTimeout(()=>document.getElementById('pwdInput').focus(),50);
+});
+function closePwd(){document.getElementById('pwdModal').classList.remove('show');}
+document.getElementById('pwdCancel').addEventListener('click',closePwd);
+document.getElementById('pwdModal').addEventListener('click',e=>{if(e.target.id==='pwdModal')closePwd();});
+function submitPwd(){
+  if(document.getElementById('pwdInput').value===UPLOAD_PWD){
+    closePwd();
+    document.getElementById('fileInput').click();
+  }else{
+    document.getElementById('pwdErr').textContent=t('pwdBad');
+    document.getElementById('pwdInput').select();
+  }
+}
+document.getElementById('pwdOk').addEventListener('click',submitPwd);
+document.getElementById('pwdInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitPwd();});
+document.getElementById('fileInput').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const fd=new FormData();fd.append('password',UPLOAD_PWD);fd.append('file',file);
+  toast(t('uploading'));
+  try{
+    const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});
+    const j=await r.json();
+    if(!r.ok){toast(t('toastErr'));return;}
+    await fetchData();
+    pageMode='cum';selectedMonth=latestMonth();render();
+    toast(t('toastUpload',j.imported.length));
+  }catch(err){console.error(err);toast(t('toastErr'));}
+});
+document.getElementById('resetBtn').addEventListener('click',async()=>{
+  const fd=new FormData();fd.append('password',UPLOAD_PWD);
+  const r=await fetch('/api/reset',{method:'POST',body:fd,credentials:'same-origin'});
+  if(r.ok){selectedMonth=null;pageMode='month';await fetchData();toast(t('toastReset'));}
+});
+document.getElementById('shareBtn').addEventListener('click',async()=>{
+  const url=location.origin+'/';
+  try{await navigator.clipboard.writeText(url);toast(t('shareCopied'));}
+  catch(e){prompt(t('shareHint'),url);}
+});
+
+// 访问口令登录
+function showLogin(){
+  const L=T[lang];
+  document.getElementById('viewTitle').textContent=L.viewTitle;
+  document.getElementById('viewDesc').textContent=L.viewDesc;
+  document.getElementById('viewLoginOk').textContent=L.viewLoginOk;
+  document.getElementById('viewPwdInput').placeholder=L.viewPh;
+  document.getElementById('viewPwdErr').textContent='';
+  document.querySelectorAll('#loginLangSeg button').forEach(x=>x.classList.toggle('on',x.dataset.lang===lang));
+  document.getElementById('loginModal').classList.add('show');
+  setTimeout(()=>document.getElementById('viewPwdInput').focus(),50);
+}
+function hideLogin(){document.getElementById('loginModal').classList.remove('show');}
+async function submitViewLogin(){
+  const pwd=document.getElementById('viewPwdInput').value;
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pwd}),credentials:'same-origin'});
+  if(r.ok){document.getElementById('viewPwdErr').textContent='';await fetchData();}
+  else{document.getElementById('viewPwdErr').textContent=t('viewBad');document.getElementById('viewPwdInput').select();}
+}
+document.getElementById('viewLoginOk').addEventListener('click',submitViewLogin);
+document.getElementById('viewPwdInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitViewLogin();});
+
+// 定时轮询，实时同步他人/后台更新
+setInterval(()=>{if(authed&&document.visibilityState==='visible'){fetch('/api/data',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{if(d&&JSON.stringify(d)!==JSON.stringify(store)){store=d;if(!store.months[selectedMonth])selectedMonth=latestMonth();render();}}).catch(()=>{});}},15000);
+
+fetchData();
+</script>
+</body>
+</html>
