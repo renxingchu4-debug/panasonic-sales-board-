@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: panasonic-sales-board
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 1 -b 0.0.0.0:$PORT server:app
+    envVars:
+      - key: UPLOAD_PWD
+        sync: false
+      - key: VIEW_PWD
+        sync: false
+      - key: DB_PATH
+        value: /data/board.db
+    disk:
+      name: board-data
+      mountPath: /data
+      sizeGB: 1

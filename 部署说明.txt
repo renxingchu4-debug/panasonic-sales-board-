@@ -1,0 +1,60 @@
+哥伦比亚松下销售零售数据看板 — 在线共享版
+==========================================
+
+一、目录结构（这个目录就是完整部署包，自包含）
+  sales_board/
+    server.py         后端服务（Flask + SQLite + 权限）
+    engine.py         口径引擎（清洗/去重/聚合，与看板口径一致）
+    static/index.html 看板前端（中西双语、月度/累计双页面）
+    sample_data.json  示例数据（首次启动自动导入）
+    requirements.txt  Python 依赖
+    Procfile          Railway / Heroku 启动命令
+    railway.json      Railway 部署配置
+    render.yaml       Render 部署配置（含持久化磁盘）
+    runtime.txt       Python 版本
+    .gitignore
+    board.db          SQLite 数据库（运行时自动生成，不用上传）
+
+二、两个密码（部署时在平台环境变量里设置，务必改成自己的）
+  上传密码 UPLOAD_PWD ：Panasonic2026   （管理员导入 Excel 时用）
+  访问口令 VIEW_PWD    ：Ver2026        （看板访问者打开链接时用）
+  另建议设置 DB_PATH 指向持久化卷，例如 /data/board.db
+
+三、推荐路线：GitHub + Railway（自动部署，免费额度够小团队）
+  1. 在 GitHub 新建一个仓库（例如 panasonic-sales-board），把本目录所有文件上传
+     （board.db 不用传，首次运行会自动创建）
+  2. 打开 https://railway.app → 用 GitHub 账号登录 → New Project → Deploy from GitHub repo
+     → 选刚才的仓库
+  3. Railway 会自动识别 railway.json，用 gunicorn 启动，分配一个公网网址
+  4. 关键：配置数据持久化，否则重启后上传的数据会丢
+     - 在项目的 Variables 里添加：
+         UPLOAD_PWD = 你想要的上传密码
+         VIEW_PWD   = 你想要的访问口令
+     - 点 Settings → Volumes → Add Volume，挂载到 /data
+     - 再添加环境变量 DB_PATH = /data/board.db
+  5. 打开分配的网址，输入访问口令即可；点「分享看板」复制链接发给同事
+  6. 以后更新代码：git push 到仓库，Railway 自动重新部署
+
+  备选：Render（https://render.com）
+    仓库里已带 render.yaml，导入仓库后会自动建好服务 + 1GB 持久化磁盘(/data)
+    只需在 Environment 里手动填 UPLOAD_PWD、VIEW_PWD 即可。
+
+四、本地运行
+  pip install -r requirements.txt
+  python server.py
+  浏览器打开 http://localhost:8000
+  （生产模式：gunicorn -w 1 -b 0.0.0.0:8000 server:app）
+
+五、使用流程
+  1. 管理员：打开网址 → 输入访问口令 → 进入看板
+  2. 导入数据：点「上传 Excel 数据」→ 输入上传密码 → 选 .xlsx
+     系统按 Fecha 自动归档到对应月份，同月重传覆盖该月，不同月累加
+  3. 分享：点「分享看板」复制链接，把【链接 + 访问口令】发给同事
+     同事打开链接输口令即可看到同一份数据，每 15 秒自动同步最新更新
+  4. 「恢复示例」可清空回 12 月示例数据（需上传密码）
+
+六、说明与建议
+  - 用 gunicorn -w 1 单进程，避免 SQLite 多进程写冲突（小团队足够）
+  - 目前是共享口令（所有人同一个访问口令），非每人独立账号
+  - 若要对外公开或数据敏感，建议在 Railway 开启 HTTPS（默认自带）并定期改口令
+  - 需要"指定人白名单/独立账号"可在此基础上扩展账号体系
