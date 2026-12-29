@@ -545,44 +545,50 @@ document.getElementById('loginLangSeg').addEventListener('click',e=>{const b=e.t
 document.getElementById('storeTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;storeLevel=b.dataset.lv;document.querySelectorAll('#storeTabs button').forEach(x=>x.classList.toggle('on',x===b));render();});
 document.getElementById('invTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;invLevel=b.dataset.ilv;document.querySelectorAll('#invTabs button').forEach(x=>x.classList.toggle('on',x===b));render();});
 document.addEventListener('click',e=>{if(e.target.id==='cityMore'){expandCity=!expandCity;render();}});
-const UPLOAD_PWD='Panasonic2026';
-document.getElementById('uploadBtn').addEventListener('click',()=>{
+let typedPwd='',pwdAction='upload';
+function showPwdModal(act){
+  pwdAction=act||'upload';
   document.getElementById('pwdErr').textContent='';
   document.getElementById('pwdInput').value='';
   document.getElementById('pwdModal').classList.add('show');
   setTimeout(()=>document.getElementById('pwdInput').focus(),50);
-});
+}
+document.getElementById('uploadBtn').addEventListener('click',()=>showPwdModal('upload'));
+document.getElementById('resetBtn').addEventListener('click',()=>showPwdModal('reset'));
 function closePwd(){document.getElementById('pwdModal').classList.remove('show');}
 document.getElementById('pwdCancel').addEventListener('click',closePwd);
 document.getElementById('pwdModal').addEventListener('click',e=>{if(e.target.id==='pwdModal')closePwd();});
 function submitPwd(){
-  if(document.getElementById('pwdInput').value===UPLOAD_PWD){
-    closePwd();
-    document.getElementById('fileInput').click();
-  }else{
-    document.getElementById('pwdErr').textContent=t('pwdBad');
-    document.getElementById('pwdInput').select();
-  }
+  const v=document.getElementById('pwdInput').value.trim();
+  if(!v){document.getElementById('pwdErr').textContent=t('pwdBad');document.getElementById('pwdInput').select();return;}
+  typedPwd=v;closePwd();
+  if(pwdAction==='upload'){document.getElementById('fileInput').click();}
+  else{doReset();}
+}
+async function doReset(){
+  const fd=new FormData();fd.append('password',typedPwd);
+  try{
+    const r=await fetch('/api/reset',{method:'POST',body:fd,credentials:'same-origin'});
+    if(r.status===401){toast(t('pwdBad'));return;}
+    if(!r.ok){toast(t('toastErr'));return;}
+    selectedMonth=null;pageMode='month';await fetchData();toast(t('toastReset'));
+  }catch(err){console.error(err);toast(t('toastErr'));}
 }
 document.getElementById('pwdOk').addEventListener('click',submitPwd);
 document.getElementById('pwdInput').addEventListener('keydown',e=>{if(e.key==='Enter')submitPwd();});
 document.getElementById('fileInput').addEventListener('change',async e=>{
   const file=e.target.files[0];e.target.value='';if(!file)return;
-  const fd=new FormData();fd.append('password',UPLOAD_PWD);fd.append('file',file);
+  const fd=new FormData();fd.append('password',typedPwd);fd.append('file',file);
   toast(t('uploading'));
   try{
     const r=await fetch('/api/upload',{method:'POST',body:fd,credentials:'same-origin'});
     const j=await r.json();
+    if(r.status===401){toast(t('pwdBad'));return;}
     if(!r.ok){toast(t('toastErr'));return;}
     await fetchData();
     pageMode='cum';selectedMonth=latestMonth();render();
     toast(t('toastUpload',j.imported.length));
   }catch(err){console.error(err);toast(t('toastErr'));}
-});
-document.getElementById('resetBtn').addEventListener('click',async()=>{
-  const fd=new FormData();fd.append('password',UPLOAD_PWD);
-  const r=await fetch('/api/reset',{method:'POST',body:fd,credentials:'same-origin'});
-  if(r.ok){selectedMonth=null;pageMode='month';await fetchData();toast(t('toastReset'));}
 });
 document.getElementById('shareBtn').addEventListener('click',async()=>{
   const url=location.origin+'/';
